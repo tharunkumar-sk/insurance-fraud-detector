@@ -7,7 +7,7 @@ import shap
 from sklearn.model_selection import train_test_split
 
 
-DATA_PATH = Path(__file__).resolve().parent / "data" / "health_features.csv"
+DATA_PATH = Path(__file__).resolve().parent / "data" / "health" / "health_features.csv"
 MODEL_PATH = Path(__file__).resolve().parent / "health_fraud_model.pkl"
 PLOT_PATH = Path(__file__).resolve().parent / "health_shap_summary.png"
 FEATURE_COLUMNS = ["total_claims_count", "average_claim_amount", "unique_patients_count"]
