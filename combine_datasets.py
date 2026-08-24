@@ -7,8 +7,8 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 
 
 def main() -> None:
-    vehicle_df = pd.read_csv(DATA_DIR / "vehicle_features.csv")
-    health_df = pd.read_csv(DATA_DIR / "health_features.csv")
+    vehicle_df = pd.read_csv(DATA_DIR / "vehicle" / "vehicle_features.csv")
+    health_df = pd.read_csv(DATA_DIR / "health" / "health_features.csv")
 
     combined_df = pd.concat([vehicle_df, health_df], ignore_index=True, sort=False)
 

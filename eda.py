@@ -5,7 +5,7 @@ import pandas as pd
 import seaborn as sns
 
 
-DATA_PATH = Path(__file__).resolve().parent / "data" / "fraud_oracle.csv"
+DATA_PATH = Path(__file__).resolve().parent / "data" / "vehicle" / "fraud_oracle.csv"
 
 
 def main() -> None:
