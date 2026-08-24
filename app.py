@@ -1,14 +1,15 @@
-# Upgrade this Streamlit fraud dashboard with: (1) page config title "Fraud Detection Platform" with wide layout, a header with title/subtitle and a divider, and a 3-column metrics row showing Total Claims Uploaded, High Risk Count, and Average Risk Score, updating after a file is scored; (2) in the results table, show risk_score as a progress bar column using column_config, add a text search filter by ClaimantName or ID, and a dropdown filter for risk level (All/High/Medium/Low) based on the threshold; (3) below the table, add a selectbox to pick a specific PolicyNumber/Provider ID, and show a detail card with the claimant name, a large colored risk score, and a bar chart of the top 3 SHAP contributing factors for that row, reusing the existing SHAP explainer.
-
 from pathlib import Path
 import json
 
 import joblib
+import requests
 import pandas as pd
 import streamlit as st
 from faker import Faker
 import shap
 import numpy as np
+
+API_BASE_URL = "http://127.0.0.1:8000"
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -89,6 +90,11 @@ def build_claimant_name(policy_number: object) -> str:
 
 
 def prepare_vehicle_frame(data_frame: pd.DataFrame) -> pd.DataFrame:
+    """Attach metadata columns (PolicyNumber, ClaimantName) and coerce numerics.
+
+    Raw categorical string values are deliberately preserved so they can be
+    sent as-is to the /predict/vehicle API endpoint.
+    """
     vehicle_df = data_frame.copy()
 
     if "policy_type" not in vehicle_df.columns:
@@ -98,14 +104,26 @@ def prepare_vehicle_frame(data_frame: pd.DataFrame) -> pd.DataFrame:
         vehicle_df["PolicyNumber"] = range(1, len(vehicle_df) + 1)
 
     vehicle_df["ClaimantName"] = vehicle_df["PolicyNumber"].apply(build_claimant_name)
+    vehicle_df["PolicyNumber"] = pd.to_numeric(vehicle_df["PolicyNumber"], errors="coerce").fillna(0).astype(int)
 
-    policy_map = {"vehicle": 0, "health": 1, 0: 0, 1: 1}
-    vehicle_df["policy_type"] = vehicle_df["policy_type"].astype(str).str.strip().str.lower().map(policy_map).fillna(0)
+    # Coerce purely numeric fields; leave categoricals as strings
+    for column in ["Age", "DriverRating"]:
+        if column in vehicle_df.columns:
+            vehicle_df[column] = pd.to_numeric(vehicle_df[column], errors="coerce").fillna(0)
 
-    binary_map = {"no": 0, "yes": 1, "false": 0, "true": 1, 0: 0, 1: 1}
+    return vehicle_df
+
+
+def encode_vehicle_frame(vehicle_df: pd.DataFrame) -> pd.DataFrame:
+    """Produce the integer-encoded feature matrix required by the SHAP explainer.
+
+    This mirrors the encoding logic inside the API's validate_and_preprocess
+    function, applied to the whole DataFrame at once for batch SHAP use.
+    """
+    encoded = vehicle_df.copy()
+
+    binary_map = {"no": 0, "yes": 1, "false": 0, "true": 1}
     label_maps = {
-        "Sex": {"female": 0, "male": 1},
-        "MaritalStatus": {"single": 0, "married": 1, "widow": 2, "divorced": 3},
         "Fault": {"policy holder": 0, "third party": 1},
         "AddressChange_Claim": {
             "no change": 0,
@@ -117,23 +135,29 @@ def prepare_vehicle_frame(data_frame: pd.DataFrame) -> pd.DataFrame:
         },
         "PastNumberOfClaims": {"none": 0, "1": 1, "2 to 4": 2, "more than 4": 3},
         "Days_Policy_Claim": {"none": 0, "8 to 15": 1, "15 to 30": 2, "more than 30": 3},
-        "AgeOfVehicle": {"new": 0, "2 years": 1, "3 years": 2, "4 years": 3, "5 years": 4, "6 years": 5, "7 years": 6, "more than 7": 7},
-        "VehiclePrice": {"less than 20000": 0, "20000 to 29000": 1, "30000 to 39000": 2, "40000 to 59000": 3, "60000 to 69000": 4, "more than 69000": 5},
+        "AgeOfVehicle": {
+            "new": 0, "2 years": 1, "3 years": 2, "4 years": 3,
+            "5 years": 4, "6 years": 5, "7 years": 6, "more than 7": 7,
+        },
+        "VehiclePrice": {
+            "less than 20000": 0, "20000 to 29000": 1, "30000 to 39000": 2,
+            "40000 to 59000": 3, "60000 to 69000": 4, "more than 69000": 5,
+        },
     }
 
-    for column in vehicle_df.columns:
+    for column in encoded.columns:
         if column in ["PoliceReportFiled", "WitnessPresent"]:
-            normalized = vehicle_df[column].astype(str).str.strip().str.lower()
-            vehicle_df[column] = normalized.map(binary_map).fillna(pd.to_numeric(vehicle_df[column], errors="coerce")).fillna(0).astype(int)
+            normalized = encoded[column].astype(str).str.strip().str.lower()
+            encoded[column] = normalized.map(binary_map).fillna(
+                pd.to_numeric(encoded[column], errors="coerce")
+            ).fillna(0).astype(int)
         elif column in label_maps:
-            normalized = vehicle_df[column].astype(str).str.strip().str.lower()
-            vehicle_df[column] = normalized.map(label_maps[column]).fillna(pd.to_numeric(vehicle_df[column], errors="coerce")).fillna(0)
-        elif column == "Age":
-            vehicle_df[column] = pd.to_numeric(vehicle_df[column], errors="coerce").fillna(0)
+            normalized = encoded[column].astype(str).str.strip().str.lower()
+            encoded[column] = normalized.map(label_maps[column]).fillna(
+                pd.to_numeric(encoded[column], errors="coerce")
+            ).fillna(0)
 
-    vehicle_df["PolicyNumber"] = pd.to_numeric(vehicle_df["PolicyNumber"], errors="coerce").fillna(0).astype(int)
-
-    return vehicle_df
+    return encoded
 
 
 def prepare_health_frame(data_frame: pd.DataFrame) -> pd.DataFrame:
@@ -148,12 +172,52 @@ def prepare_health_frame(data_frame: pd.DataFrame) -> pd.DataFrame:
     return health_df
 
 
-def score_rows(model, features: pd.DataFrame, threshold: float) -> pd.DataFrame:
-    risk_score = model.predict_proba(features)[:, 1]
-    scored = features.copy()
-    scored["risk_score"] = risk_score
+def score_via_api(
+    processed: pd.DataFrame,
+    column_order: list[str],
+    endpoint: str,
+    threshold: float,
+) -> pd.DataFrame:
+    """POST each row to the FastAPI backend and collect risk_score values.
+
+    Rows that fail validation or encounter network errors get risk_score=0.0
+    and an 'api_error' column with the error message so the user can inspect.
+    """
+    scores: list[float] = []
+    errors: list[str] = []
+    url = f"{API_BASE_URL}{endpoint}"
+
+    progress = st.progress(0, text="Scoring rows via API…")
+    total = len(processed)
+
+    for i, (_, row) in enumerate(processed.iterrows()):
+        payload = {col: row[col] for col in column_order if col in row.index}
+        # Coerce numpy scalars to plain Python types for JSON serialisation
+        payload = {k: (v.item() if hasattr(v, "item") else v) for k, v in payload.items()}
+        try:
+            response = requests.post(url, json=payload, timeout=10)
+            if response.status_code == 200:
+                scores.append(float(response.json()["risk_score"]))
+                errors.append("")
+            else:
+                detail = response.json().get("detail", response.text)
+                scores.append(0.0)
+                errors.append(str(detail))
+        except requests.RequestException as exc:
+            scores.append(0.0)
+            errors.append(str(exc))
+        progress.progress((i + 1) / total, text=f"Scoring row {i + 1} / {total}…")
+
+    progress.empty()
+
+    scored = processed.copy()
+    scored["risk_score"] = scores
+    scored["api_error"] = errors
     scored["predicted_fraud"] = (scored["risk_score"] >= threshold).astype(int)
     return scored.sort_values("risk_score", ascending=False)
+
+
+
 
 
 def format_risk_percentage(value: float) -> str:
@@ -522,6 +586,7 @@ uploaded_file = st.file_uploader("Upload CSV file", type=["csv"])
 
 if uploaded_file is not None:
     try:
+        # Model is loaded locally only for SHAP explanations; scoring goes via API
         model = joblib.load(config["model_path"])
         threshold = load_threshold(config["config_path"])
         data_frame = load_uploaded_data(uploaded_file)
@@ -529,21 +594,41 @@ if uploaded_file is not None:
         if insurance_type == "Vehicle":
             processed = prepare_vehicle_frame(data_frame)
             id_column = "PolicyNumber"
+            api_endpoint = "/predict/vehicle"
         else:
             processed = prepare_health_frame(data_frame)
             id_column = "Provider"
+            api_endpoint = "/predict/health"
 
         missing_columns = [column for column in config["required_columns"] if column not in processed.columns]
         if missing_columns:
             st.error(f"Missing required columns for {insurance_type.lower()} scoring: {missing_columns}")
         else:
-            features = processed[config["column_order"]].copy()
-            features = features.apply(pd.to_numeric, errors="coerce").fillna(0)
+            # Score every row by calling the FastAPI backend
+            scored_df = score_via_api(
+                processed,
+                config["column_order"],
+                api_endpoint,
+                threshold,
+            )
 
-            scored_df = processed.copy()
-            scored_df["risk_score"] = model.predict_proba(features)[:, 1]
-            scored_df["predicted_fraud"] = (scored_df["risk_score"] >= threshold).astype(int)
-            scored_df = scored_df.sort_values("risk_score", ascending=False)
+            # Report any API-level validation errors to the user
+            failed_rows = scored_df[scored_df["api_error"] != ""]
+            if not failed_rows.empty:
+                st.warning(
+                    f"{len(failed_rows)} row(s) could not be scored by the API and "
+                    "were given a risk score of 0. See the 'api_error' column for details."
+                )
+
+            # Build integer-encoded feature matrix for SHAP (local explainer)
+            if insurance_type == "Vehicle":
+                features = encode_vehicle_frame(processed)[config["column_order"]].apply(
+                    pd.to_numeric, errors="coerce"
+                ).fillna(0)
+            else:
+                features = processed[config["column_order"]].apply(
+                    pd.to_numeric, errors="coerce"
+                ).fillna(0)
 
             st.session_state.scored_df = scored_df
             st.session_state.model = model

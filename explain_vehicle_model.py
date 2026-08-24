@@ -7,8 +7,8 @@ import shap
 from sklearn.model_selection import train_test_split
 
 
-DATA_PATH = Path(__file__).resolve().parent / "data" / "vehicle_features.csv"
-SOURCE_PATH = Path(__file__).resolve().parent / "data" / "fraud_oracle.csv"
+DATA_PATH = Path(__file__).resolve().parent / "data" / "vehicle" / "vehicle_features.csv"
+SOURCE_PATH = Path(__file__).resolve().parent / "data" / "vehicle" / "fraud_oracle.csv"
 MODEL_PATH = Path(__file__).resolve().parent / "vehicle_fraud_model.pkl"
 PLOT_PATH = Path(__file__).resolve().parent / "vehicle_shap_summary.png"
 IDENTIFIER_COLUMNS = ["PolicyNumber"]

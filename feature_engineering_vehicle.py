@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 
 
-DATA_PATH = Path(__file__).resolve().parent / "data" / "fraud_oracle.csv"
+DATA_PATH = Path(__file__).resolve().parent / "data" / "vehicle" / "fraud_oracle.csv"
 
 PAST_NUMBER_OF_CLAIMS_MAP = {
     "none": 0,
@@ -55,7 +55,7 @@ def main() -> None:
         ]
     ].rename(columns={"FraudFound_P": "fraud_label"})
 
-    output_path = Path(__file__).resolve().parent / "data" / "vehicle_features.csv"
+    output_path = Path(__file__).resolve().parent / "data" / "vehicle" / "vehicle_features.csv"
     final_df.to_csv(output_path, index=False)
 
     print(final_df.head())

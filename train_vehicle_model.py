@@ -9,11 +9,11 @@ from sklearn.model_selection import train_test_split
 from xgboost import XGBClassifier
 
 
-DATA_PATH = Path(__file__).resolve().parent / "data" / "vehicle_features.csv"
-SOURCE_PATH = Path(__file__).resolve().parent / "data" / "fraud_oracle.csv"
+DATA_PATH = Path(__file__).resolve().parent / "data" / "vehicle" / "vehicle_features.csv"
+SOURCE_PATH = Path(__file__).resolve().parent / "data" / "vehicle" / "fraud_oracle.csv"
 MODEL_PATH = Path(__file__).resolve().parent / "vehicle_fraud_model.pkl"
 CONFIG_PATH = Path(__file__).resolve().parent / "vehicle_model_config.json"
-SAMPLE_PATH = Path(__file__).resolve().parent / "data" / "vehicle_test_sample.csv"
+SAMPLE_PATH = Path(__file__).resolve().parent / "testing" / "vehicle_test_sample.csv"
 CHOSEN_THRESHOLD = 0.2
 IDENTIFIER_COLUMNS = ["PolicyNumber"]
 FEATURE_COLUMNS = [

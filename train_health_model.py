@@ -9,7 +9,7 @@ from sklearn.model_selection import train_test_split
 from xgboost import XGBClassifier
 
 
-DATA_PATH = Path(__file__).resolve().parent / "data" / "health_features.csv"
+DATA_PATH = Path(__file__).resolve().parent / "data" / "health" / "health_features.csv"
 FEATURE_COLUMNS = ["total_claims_count", "average_claim_amount", "unique_patients_count"]
 MODEL_PATH = Path(__file__).resolve().parent / "health_fraud_model.pkl"
 CONFIG_PATH = Path(__file__).resolve().parent / "health_model_config.json"
