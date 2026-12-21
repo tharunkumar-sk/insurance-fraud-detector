@@ -1,0 +1,26 @@
+PolicyNumber,policy_type,PastNumberOfClaims,Days_Policy_Claim,AgeOfVehicle,DriverRating,PoliceReportFiled,WitnessPresent,VehiclePrice,Age,Fault,AddressChange_Claim
+4292,vehicle,none,more than 30,more than 7,1,No,No,30000 to 39000,46,Policy Holder,no change
+7875,vehicle,none,more than 30,6 years,2,No,No,20000 to 29000,52,Policy Holder,no change
+3326,vehicle,2 to 4,more than 30,more than 7,3,No,No,30000 to 39000,64,Policy Holder,no change
+4049,vehicle,1,more than 30,6 years,4,No,No,more than 69000,22,Policy Holder,no change
+15204,vehicle,1,more than 30,7 years,1,No,No,30000 to 39000,64,Policy Holder,no change
+8014,vehicle,none,more than 30,7 years,4,No,No,20000 to 29000,41,Policy Holder,no change
+11278,vehicle,2 to 4,more than 30,new,3,No,No,more than 69000,27,Policy Holder,4 to 8 years
+11485,vehicle,1,more than 30,6 years,2,No,No,30000 to 39000,27,Third Party,no change
+6324,vehicle,more than 4,more than 30,5 years,4,Yes,No,20000 to 29000,25,Policy Holder,no change
+13664,vehicle,2 to 4,more than 30,6 years,4,No,No,20000 to 29000,46,Third Party,no change
+5900,vehicle,1,more than 30,7 years,2,No,No,30000 to 39000,38,Policy Holder,no change
+3469,vehicle,2 to 4,more than 30,7 years,3,No,No,20000 to 29000,35,Policy Holder,2 to 3 years
+7121,vehicle,2 to 4,more than 30,7 years,1,No,No,20000 to 29000,40,Policy Holder,no change
+12071,vehicle,1,more than 30,6 years,1,No,No,30000 to 39000,30,Policy Holder,no change
+14832,vehicle,none,more than 30,6 years,1,No,No,20000 to 29000,58,Third Party,no change
+10193,vehicle,2 to 4,more than 30,more than 7,2,No,No,30000 to 39000,61,Policy Holder,1 year
+2500,vehicle,2 to 4,more than 30,7 years,3,No,No,30000 to 39000,53,Policy Holder,2 to 3 years
+1371,vehicle,1,more than 30,more than 7,1,No,No,30000 to 39000,36,Policy Holder,no change
+1612,vehicle,none,more than 30,6 years,1,No,No,less than 20000,30,Policy Holder,no change
+3208,vehicle,none,more than 30,6 years,4,No,No,20000 to 29000,30,Third Party,no change
+5759,vehicle,2 to 4,more than 30,7 years,3,No,No,20000 to 29000,39,Policy Holder,no change
+7074,vehicle,none,more than 30,7 years,3,No,No,30000 to 39000,44,Policy Holder,no change
+15256,vehicle,1,more than 30,6 years,2,No,No,20000 to 29000,32,Policy Holder,no change
+1327,vehicle,more than 4,more than 30,7 years,4,No,No,30000 to 39000,55,Policy Holder,2 to 3 years
+737,vehicle,2 to 4,more than 30,6 years,2,No,No,20000 to 29000,28,Third Party,no change

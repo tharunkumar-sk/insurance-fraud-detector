@@ -14,14 +14,19 @@ __pycache__/
 # IDE files
 .idea/
 
-# Streamlit cache
-.streamlit/
+# Streamlit cache & secrets (keep theme config tracked)
+.streamlit/*
+!.streamlit/config.toml
 
-# Model files (optional - if you don't want to upload them)
+# Model files (ignore large/extra models; track production models)
 *.pkl
 *.joblib
+!vehicle_fraud_model.pkl
+!health_fraud_model.pkl
 
 *.lnk
 *.zip
 
-data/
+# Large training/feature datasets (keep tiny testing samples tracked)
+data/*
+!data/testing/

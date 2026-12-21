@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import Union
+import math
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
@@ -20,12 +21,19 @@ HEALTH_MODEL_PATH = BASE_DIR / "health_fraud_model.pkl"
 # Load models on application startup
 vehicle_model = None
 health_model = None
+model_load_errors: dict[str, str] = {}
 
 if VEHICLE_MODEL_PATH.exists():
-    vehicle_model = joblib.load(VEHICLE_MODEL_PATH)
+    try:
+        vehicle_model = joblib.load(VEHICLE_MODEL_PATH)
+    except Exception as exc:
+        model_load_errors["vehicle"] = str(exc)
 
 if HEALTH_MODEL_PATH.exists():
-    health_model = joblib.load(HEALTH_MODEL_PATH)
+    try:
+        health_model = joblib.load(HEALTH_MODEL_PATH)
+    except Exception as exc:
+        model_load_errors["health"] = str(exc)
 
 
 class VehicleClaimInput(BaseModel):
@@ -145,7 +153,7 @@ def validate_and_preprocess_vehicle_input(data: dict) -> pd.DataFrame:
             raise HTTPException(status_code=400, detail=f"Field '{num_field}' is required.")
         try:
             float_val = float(val)
-            if float_val < 0:
+            if not math.isfinite(float_val) or float_val < 0:
                 raise HTTPException(
                     status_code=400, detail=f"Field '{num_field}' must be a non-negative number."
                 )
@@ -228,7 +236,12 @@ def read_root():
 
 @app.get("/health")
 def read_health():
-    return {"status": "healthy"}
+    return {
+        "status": "healthy" if not model_load_errors else "degraded",
+        "vehicle_model_loaded": vehicle_model is not None,
+        "health_model_loaded": health_model is not None,
+        "model_load_errors": model_load_errors,
+    }
 
 
 @app.post("/predict/vehicle")
@@ -260,7 +273,7 @@ def predict_health(payload: HealthClaimInput):
             raise HTTPException(status_code=400, detail=f"Field '{field}' is required.")
         try:
             num_val = float(val)
-            if num_val < 0:
+            if not math.isfinite(num_val) or num_val < 0:
                 raise HTTPException(
                     status_code=400, detail=f"Field '{field}' must be a non-negative number."
                 )
